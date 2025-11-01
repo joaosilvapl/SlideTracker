@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slide Progress Tracker</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+        input[type="number"], button {
+            padding: 10px;
+            margin: 5px 0;
+            display: block;
+        }
+        #currentSlideNumber {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-top: 15px;
+            padding-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Presentation Progress</h1>
+
+    <div>
+        <label for="timeInMinutes">Time in Minutes:</label>
+        <input type="number" id="timeInMinutes" value="10" min="1">
+    </div>
+
+    <div>
+        <label for="numberOfSlides">Number of Slides:</label>
+        <input type="number" id="numberOfSlides" value="20" min="1">
+    </div>
+
+    <button id="startButton">Start</button>
+
+    <hr>
+
+    <div id="currentSlideLabel">
+        Current Slide Number: <span id="currentSlideNumber">0</span>
+    </div>
+
+<br/>
+
+    <div>
+        Time per slide: <span id="timePerSlide"></span>
+    </div>
+
+<br/>
+
+    <div>
+        Time elapsed: <span id="timeElapsed"></span>
+    </div>
+    
+    <br/>
+    
+    <div>
+        Time remaining: <span id="timeRemaining"></span>
+    </div>
+
+    <script>
+        // Get elements from the DOM
+        const timeInput = document.getElementById('timeInMinutes');
+        const slidesInput = document.getElementById('numberOfSlides');
+        const startButton = document.getElementById('startButton');
+        const slideNumber = document.getElementById('currentSlideNumber');
+        const timePerSlide = document.getElementById('timePerSlide');
+        const timeElapsed = document.getElementById('timeElapsed');
+        const timeRemaining = document.getElementById('timeRemaining');
+
+        // Variables to store state
+        let startTime = null;
+        let updateInterval = null; // To hold the ID of the setInterval timer
+
+        /**
+         * The core function to calculate and update the current slide number.
+         */
+        function updateSlideNumber() {
+            // 1. Get and validate input values
+            const timeInMinutes = parseFloat(timeInput.value);
+            const numberOfSlides = parseFloat(slidesInput.value);
+
+            // Basic validation
+            if (isNaN(timeInMinutes) || timeInMinutes <= 0 || isNaN(numberOfSlides) || numberOfSlides <= 0) {
+                slideNumber.textContent = "Error: Invalid input values.";
+                return;
+            }
+
+            // 2. Calculate total seconds
+            const totalSeconds = timeInMinutes * 60;
+
+            // 3. Calculate elapsed seconds
+            // Check if startTime is set (i.e., if the timer has started)
+            if (!startTime) {
+                // Should not happen if called from setInterval, but good for safety
+                slideNumber.textContent = '0';
+                return;
+            }
+
+            const currentTime = Date.now();
+            // Calculate time difference in milliseconds and convert to seconds
+            const elapsedMilliseconds = currentTime - startTime;
+            const elapsedSeconds = elapsedMilliseconds / 1000;
+
+            // 4. Calculate the current slide number
+            // Formula: (elapsedSeconds / totalSeconds) * numberOfSlides
+            let calculatedSlide = (elapsedSeconds / totalSeconds) * numberOfSlides;
+
+            // Ensure the calculated slide doesn't exceed the total number of slides
+            if (calculatedSlide > numberOfSlides) {
+                calculatedSlide = numberOfSlides;
+                // If presentation time is over, stop the timer
+                clearInterval(updateInterval);
+                startButton.textContent = "Finished";
+                startButton.disabled = true;
+            }
+
+            // 5. Update the display label
+            // Use Math.ceil to always round up to the next slide, or Math.floor if you prefer
+            // We use Math.ceil and Math.min to ensure it never goes below 1 (unless 0 time elapsed)
+            const currentSlide = Math.min(
+                numberOfSlides, 
+                Math.ceil(calculatedSlide)
+            );
+
+            timePerSlide.textContent = `${totalSeconds/numberOfSlides} seconds`;
+            slideNumber.textContent = `${currentSlide}`;
+
+            //timeElapsed.textContent = `${elapsedSeconds.toFixed(0)}s)`;
+            timeElapsed.textContent = `${formatSecondsToMinutesAndSeconds(elapsedSeconds.toFixed(0))}`;
+            timeRemaining.textContent = `${formatSecondsToMinutesAndSeconds((totalSeconds - elapsedSeconds).toFixed(0))}`;
+
+            // Optional: Log values for debugging
+            // console.log(`Elapsed: ${elapsedSeconds.toFixed(1)}s, Total: ${totalSeconds}s, Slides: ${numberOfSlides}, Calculated: ${calculatedSlide.toFixed(2)}, Display: ${currentSlide}`);
+        }
+
+        /**
+         * Starts the progress tracking timer.
+         */
+        function startTracking() {
+            // Check if a timer is already running
+            if (updateInterval) {
+                // If running, clear it first (allows "reset" functionality if desired)
+                clearInterval(updateInterval);
+            }
+
+            // Store the start time in milliseconds
+            startTime = Date.now();
+            
+            // Immediately run the update function to set the initial value
+            updateSlideNumber();
+
+            // Start the interval: run the updateSlideNumber function every 1 seconds (1000 milliseconds)
+            updateInterval = setInterval(updateSlideNumber, 1000); 
+
+            // Update button state/text
+            startButton.textContent = "Running (Click to Stop)";
+            startButton.onclick = stopTracking; // Change action to stop
+        }
+
+        /**
+         * Stops the progress tracking timer.
+         */
+        function stopTracking() {
+            // Clear the interval timer
+            clearInterval(updateInterval);
+            updateInterval = null;
+            startTime = null; // Clear start time
+
+            // Update button state/text
+            startButton.textContent = "Start";
+            startButton.onclick = startTracking; // Change action back to start
+            startButton.disabled = false;
+        }
+
+        function formatSecondsToMinutesAndSeconds(totalSeconds) {
+    // 1. Calculate minutes and seconds
+    const minutes = Math.floor(totalSeconds / 60).toFixed(0);
+    const seconds = (totalSeconds % 60).toFixed(0);
+
+    // 2. Format with padding to ensure two digits (e.g., 5 becomes 05)
+    const formattedMinutes = String(minutes).padStart(2, '0');
+    const formattedSeconds = String(seconds).padStart(2, '0');
+
+    // 3. Return the combined string
+    return `${formattedMinutes} min:${formattedSeconds} sec`;
+}
+
+
+        // Set the initial click handler for the button
+        startButton.onclick = startTracking;
+
+        // Set initial display to 0
+        slideNumber.textContent = '0';
+
+    </script>
+
+</body>
+</html>
